@@ -1,5 +1,5 @@
 {
-  "name": "Home Assistant Add-ons",
-  "url": "https://github.com/alengwenus/hass-addons",
-  "maintainer": "Andre Lengwenus <alengwenus@gmail.com>"
+  "name": "LCN-PCHK Multi-Connection Add-on",
+  "url": "https://github.com/Wunderharke/hass-addons",
+  "maintainer": "Wunderharke"
 }
