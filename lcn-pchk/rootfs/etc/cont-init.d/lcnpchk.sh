@@ -10,10 +10,12 @@ bashio::log.info "PCHK setup..."
 HOST_ID=4
 SYNC_TIME="auto"
 TIMEOUT=1800
+NUM_HOST_CONNECTIONS=1
 
 if $(bashio::config.exists 'host_id'); then HOST_ID=$(bashio::config 'host_id'); fi
 if $(bashio::config.exists 'sync_time'); then SYNC_TIME=$(bashio::config 'sync_time'); fi
 if $(bashio::config.exists 'timeout'); then TIMEOUT=$(bashio::config 'timeout'); fi
+if $(bashio::config.exists 'num_host_connections'); then NUM_HOST_CONNECTIONS=$(bashio::config 'num_host_connections'); fi
 
 
 LICENSE_KEYS=""
@@ -59,6 +61,7 @@ echo "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>
    <LCNPort throttling="true" useCTS="true" checkDSR="true" checkCDDelay="8" resetRTSDelay="1">$(bashio::config 'device')</LCNPort> 
    <HostPort>TCP/IP</HostPort> 
    <TCPPortNum>4114</TCPPortNum> 
+   <numHostConnections>$NUM_HOST_CONNECTIONS</numHostConnections>
    <TCPInactivityTimeout>$TIMEOUT</TCPInactivityTimeout> 
    <User>$(bashio::config 'user'):$(bashio::config 'password' | md5sum | awk '{print $1}')</User> 
    <HostId>$HOST_ID</HostId> 

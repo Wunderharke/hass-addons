@@ -1,6 +1,6 @@
 {
   "name": "LCN-PCHK",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "slug": "lcnpchk",
   "description": "Runs LCN-PCHK",
   "arch": ["amd64", "armhf", "armv7", "aarch64"],
@@ -25,7 +25,8 @@
     "user": "lcn",
     "password": "lcn",
     "licensee": "lcnpchk",
-    "license_keys": []
+    "license_keys": [],
+    "num_host_connections": 1
   },
   "privileged": ["SYS_RAWIO"],
   "schema": {
@@ -36,6 +37,7 @@
     "license_keys": ["str"],
     "host_id": "int?",
     "sync_time": "list(auto|system|disabled|pool.ntp.org|time.nist.gov|time-nw.nist.gov|time-a.nist.gov|time-b.nist.gov|ptbtime1.ptb.de|ptbtime2.ptb.de)?",
-    "timeout": "int?"
+    "timeout": "int?",
+    "num_host_connections": "int?"
   }
 }
