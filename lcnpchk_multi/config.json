@@ -1,6 +1,6 @@
 {
   "name": "LCN-PCHK (Multi-Connection)",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "slug": "lcnpchk_multi",
   "description": "Runs LCN-PCHK with configurable host connections",
   "arch": ["amd64", "armhf", "armv7", "aarch64"],
