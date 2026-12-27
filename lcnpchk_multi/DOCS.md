@@ -6,6 +6,14 @@ license holder name and valid LCN-PCHK keys. The
 uses one connection. Allow one more for each simultaneous PCHK client, up to
 the [connections licensed for PCHK 3.x](https://www.lcn.eu/lcn-fuer-installateure/produkte/download/lcn-pchk/).
 
+## Upgrading to 1.0.11
+
+Remove `num_host_connections` if it remains in your YAML. In PCHK 3.2.2,
+`numHostConnections` is an XML-RPC statistic. PCHK can drop this field when
+it saves its own XML. The [base license](https://www.lcn.eu/lcn-fuer-installateure/produkte/download/lcn-pchk/)
+allows one TCP client. Each recognized [LCN-PCHKL extension](https://webshop.lcn.eu/LCN-PCHKL/30128)
+adds one more.
+
 ## Upgrading from 1.0.9 or earlier
 
 1. Open the add-on's **Configuration** tab. Select the coupler again if your
@@ -31,7 +39,20 @@ the [connections licensed for PCHK 3.x](https://www.lcn.eu/lcn-fuer-installateur
 - [Add the repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FWunderharke%2Fhass-addons)
   or add `https://github.com/Wunderharke/hass-addons` under **Settings → Apps →
   Install app → ⋮ → Repositories**. Install **LCN-PCHK (Multi-Connection)**.
-  The build requires internet access to download the vendor package.
+  Supervisor builds the image on the host. It needs internet access to
+  download PCHK and, on Raspberry Pi, the required libraries.
+
+### If installation fails
+
+Open **Settings → System → Logs**. Select **Supervisor** and search for
+`lcnpchk_multi` to find the build error. If Home Assistant became unavailable,
+select **Host** and check the same time for `oom-kill` or `Out of memory`.
+The kernel log can identify which process was killed.
+
+If the interface is down, use the Pi's local console. At the `ha >` prompt,
+run `supervisor logs -n 300` and `host logs -n 500`. In a terminal with
+the Home Assistant CLI, prefix each command with `ha`. Remove passwords,
+license keys and tokens before sharing logs.
 
 ## Configure and connect
 
@@ -42,15 +63,16 @@ the [connections licensed for PCHK 3.x](https://www.lcn.eu/lcn-fuer-installateur
 3. Open **Settings → Devices & services → Add integration → LCN**. Enter the
    Home Assistant host's LAN address, the published PCHK port (default 4114)
    and the PCHK login.
-4. For a second client, set `num_host_connections` to `2`, supply the
-   corresponding license keys and restart the add-on. Keep Home Assistant
-   connected while testing the other client. Increasing the setting alone
-   does not grant another license.
+4. For two clients, enter the original product code followed by the
+   LCN-PCHKL extension code. Enable **Product key first**, save and restart
+   the add-on. Keep Home Assistant connected while testing the other client.
 
 ### Example for two clients
 
 Replace the device, credentials and license placeholders with your own values.
-Enter each key without dashes. Quote strings in YAML to preserve punctuation.
+Enter each original code without spaces or dashes. Quote strings in YAML
+to preserve punctuation. Enter a literal `&` as printed. The add-on escapes
+it for XML.
 
 ```yaml
 device: /dev/ttyUSB0
@@ -60,7 +82,7 @@ licensee: "registered name"
 license_keys:
   - "PRODUCTKEY"
   - "UPGRADEKEY"
-num_host_connections: 2
+product_key_first: true
 ```
 
 | Option | Default | Meaning |
@@ -70,7 +92,7 @@ num_host_connections: 2
 | `password` | Required | Unique password shared by the PCHK clients |
 | `licensee` | Required | Exact name on the license |
 | `license_keys` | Required | One or more product or upgrade keys, one per entry |
-| `num_host_connections` | `1` | Positive number of simultaneous clients requested |
+| `product_key_first` | `false` | With this enabled, the first code is the product key and all remaining codes are LCN-PCHKL extensions. Otherwise PCHK detects each key type. |
 | `host_id` | `4` | PCHK address on the bus, from 1 to 255 |
 | `timeout` | `1800` | Idle timeout in seconds, zero or greater |
 | `sync_time` | `auto` | Automatic detection, `system`, `disabled` or a listed NTP server |
@@ -78,6 +100,25 @@ num_host_connections: 2
 The available time servers are `pool.ntp.org`, `time.nist.gov`,
 `time-nw.nist.gov`, `time-a.nist.gov`, `time-b.nist.gov`, `ptbtime1.ptb.de`
 and `ptbtime2.ptb.de`.
+
+### If a second client hits the connection limit
+
+Check the license and active connections in PCHK Monitor. If automatic
+detection missed an extension, use the order shown above. **Product key
+first** selects the [vendor's XML input types](https://forum.lcn.eu/attachment.php?aid=1122#page=2)
+`AutoProductKey` and `AutoUpgradeKey`. PCHK validates the codes itself.
+
+From a shell inside the running add-on, this command prints only the key
+types and counts. Keep the full XML private.
+
+```sh
+grep -oE 'xsi:type="(AutoKey|AutoProductKey|AutoUpgradeKey|ProductKey|UpgradeKey)"' /data/lcnpchk.xml | sort | uniq -c
+```
+
+After PCHK saves its configuration, look for a `ProductKey` and one
+`UpgradeKey` per recognized extension. If entries still show `Auto…`, check
+the exact registered license holder, each original code and the license
+status in PCHK Monitor. Ask Issendorff to verify the extensions if needed.
 
 ## Network and troubleshooting
 

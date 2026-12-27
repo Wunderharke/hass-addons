@@ -13,16 +13,16 @@ options=$(jq -es '
         if .[$key] | check then . else error("Invalid or missing option: " + $key) end;
 
     if length != 1 or (.[0] | type) != "object" then error("Expected one options object")
-    else {host_id: 4, timeout: 1800, num_host_connections: 1, sync_time: "auto"} + .[0] end
+    else {host_id: 4, timeout: 1800, product_key_first: false, sync_time: "auto"} + .[0] end
     | require("device"; text)
     | require("user"; text and (contains(":") | not))
     | require("password"; text)
     | if .user == "lcn" and .password == "lcn" then error("Change the default PCHK password") else . end
     | require("licensee"; text)
     | require("license_keys"; type == "array" and length > 0 and all(.[]; text))
+    | require("product_key_first"; type == "boolean")
     | require("host_id"; integer and . >= 1 and . <= 255)
     | require("timeout"; integer and . >= 0)
-    | require("num_host_connections"; integer and . >= 1)
     | require("sync_time"; text)
 ' /data/options.json)
 
@@ -67,10 +67,18 @@ esac
 password_hash=$(jq -j '.password' <<< "$options" | md5sum)
 user=$(option '.user | @html')
 licensee=$(option '.licensee | @html')
-license_keys=$(option '.license_keys[] | @html "      <LicenseKey xsi:type=\"AutoKey\">\(.)</LicenseKey>"')
+# Original codes use the vendor's Auto* input types. PCHK converts recognized
+# keys when it saves the file. numHostConnections is an XML-RPC statistic.
+license_keys=$(jq -r '
+    .product_key_first as $ordered
+    | .license_keys | to_entries[]
+    | (if $ordered == false then "AutoKey"
+       elif .key == 0 then "AutoProductKey"
+       else "AutoUpgradeKey" end) as $type
+    | @html "      <LicenseKey xsi:type=\"\($type)\">\(.value)</LicenseKey>"
+' <<< "$options")
 host_id=$(option '.host_id')
 timeout=$(option '.timeout')
-connections=$(option '.num_host_connections')
 
 tmp=$(mktemp /data/.lcnpchk.xml.XXXXXX)
 trap 'rm -f -- "$tmp"' EXIT
@@ -95,7 +103,6 @@ $license_keys
     <LCNPort throttling="true" useCTS="true" checkDSR="true" checkCDDelay="8" resetRTSDelay="1">$device</LCNPort>
     <HostPort>TCP/IP</HostPort>
     <TCPPortNum>4114</TCPPortNum>
-    <numHostConnections>$connections</numHostConnections>
     <TCPInactivityTimeout>$timeout</TCPInactivityTimeout>
     <User>$user:${password_hash%% *}</User>
     <HostId>$host_id</HostId>

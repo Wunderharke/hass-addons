@@ -13,10 +13,10 @@ configuration:
     description: Den bei Issendorff registrierten Namen exakt übernehmen.
   license_keys:
     name: Lizenzschlüssel
-    description: Produktschlüssel und vorhandene Erweiterungsschlüssel einzeln und ohne Bindestriche eingeben.
-  num_host_connections:
-    name: Gleichzeitige Verbindungen
-    description: Pro Client eine Verbindung vorsehen. Die Lizenz muss die Anzahl abdecken. Standardwert ist 1.
+    description: Originalschlüssel einzeln ohne Leerzeichen und Bindestriche eingeben. Ein & wie aufgedruckt übernehmen.
+  product_key_first:
+    name: Produktschlüssel zuerst
+    description: Den ersten Schlüssel als PCHK-Produktschlüssel und alle weiteren als LCN-PCHKL-Erweiterungen einlesen. Ausgeschaltet erkennt PCHK den Typ automatisch.
   host_id:
     name: Host-ID
     description: Die von PCHK verwendete Adresse am LCN-Bus. Standardwert ist 4.

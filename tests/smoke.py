@@ -77,7 +77,8 @@ class SmokeTest(unittest.TestCase):
             user="test",
             password="dummy-password",
             licensee="Test",
-            license_keys=["dummy"],
+            product_key_first=True,
+            license_keys=["dummy", "dummy&upgrade"],
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PCHK and RPC listening", result.stdout, result.stderr)
@@ -86,7 +87,12 @@ class SmokeTest(unittest.TestCase):
         for overrides in (
             {},
             {
+                "product_key_first": True,
+                "license_keys": ["base", "a&b", "c<d", "e!f", "g+h"],
+            },
+            {
                 "device": "ttyUSB0",
+                # Previously saved options must not add an XML statistic.
                 "num_host_connections": 3,
                 "timeout": 600,
                 "host_id": 19,
@@ -105,9 +111,15 @@ class SmokeTest(unittest.TestCase):
                 self.assertEqual(snapshots[0], snapshots[1])
                 root = ET.fromstring(snapshots[0])
                 self.assertEqual(root.findtext(".//Licensee"), OPTIONS["licensee"])
-                self.assertEqual(
-                    [k.text for k in root.findall(".//LicenseKey")], OPTIONS["license_keys"]
-                )
+                entries = root.findall("LicenseInformation/LicenseKeys/LicenseKey")
+                keys = overrides.get("license_keys", OPTIONS["license_keys"])
+                self.assertEqual([k.text for k in entries], keys)
+                expected_types = ["AutoKey"] * len(keys)
+                if overrides.get("product_key_first"):
+                    expected_types = ["AutoProductKey"] + ["AutoUpgradeKey"] * (len(keys) - 1)
+                xsi_type = "{http://www.w3.org/2001/XMLSchema-instance}type"
+                self.assertEqual([k.get(xsi_type) for k in entries], expected_types)
+                self.assertIsNone(root.find(".//numHostConnections"))
                 digest = hashlib.md5(OPTIONS["password"].encode(), usedforsecurity=False)
                 self.assertEqual(
                     root.findtext("Communication/User"), f"{OPTIONS['user']}:{digest.hexdigest()}"
@@ -125,14 +137,10 @@ class SmokeTest(unittest.TestCase):
                 self.assertEqual(
                     root.findtext("LcnRealTimeClockSync"), overrides.get("sync_time", "")
                 )
-                self.assertEqual(
-                    [n.text for n in root.findall(".//numHostConnections")],
-                    [str(overrides.get("num_host_connections", 1))],
-                )
 
     def test_invalid_options_stop_before_service_start(self):
         for overrides in (
-            {"num_host_connections": 0},
+            {"product_key_first": "false"},
             {"password": ""},
             {"user": "lcn", "password": "lcn"},
             {"license_keys": []},

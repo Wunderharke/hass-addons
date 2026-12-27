@@ -13,10 +13,10 @@ configuration:
     description: Enter the exact name registered with Issendorff.
   license_keys:
     name: License keys
-    description: Enter the product key and any upgrade keys without dashes, one per entry.
-  num_host_connections:
-    name: Simultaneous connections
-    description: Request one connection per client, up to the number covered by your licenses. Defaults to 1.
+    description: Enter the original codes without spaces or dashes, one per entry. Enter & as printed.
+  product_key_first:
+    name: Product key first
+    description: Treat the first code as the PCHK product key and all following codes as LCN-PCHKL extensions. Leave off to detect each type automatically.
   host_id:
     name: Host ID
     description: LCN bus ID used by PCHK. Defaults to 4.

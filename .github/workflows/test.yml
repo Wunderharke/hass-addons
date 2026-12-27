@@ -20,7 +20,8 @@ jobs:
           app-linter ./lcnpchk_multi
       - name: Run ShellCheck
         run: |
-          shellcheck -s bash lcnpchk_multi/rootfs/etc/cont-init.d/lcnpchk.sh \
+          shellcheck -s bash lcnpchk_multi/prepare.sh \
+            lcnpchk_multi/rootfs/etc/cont-init.d/lcnpchk.sh \
             lcnpchk_multi/rootfs/etc/services.d/lcnpchk/{run,finish}
           shellcheck tests/pchk-stub tests/check-listeners tests/check-armhf
 

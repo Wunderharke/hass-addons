@@ -1,8 +1,8 @@
 {
   "name": "LCN-PCHK (Multi-Connection)",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "slug": "lcnpchk_multi",
-  "description": "Runs LCN-PCHK with configurable host connections",
+  "description": "Connects Home Assistant and other licensed clients to the LCN bus",
   "arch": ["amd64", "aarch64"],
   "machine": [
     "generic-x86-64", "intel-nuc", "qemux86-64",
@@ -19,7 +19,7 @@
   "options": {
     "user": "lcn",
     "license_keys": [],
-    "num_host_connections": 1
+    "product_key_first": false
   },
   "schema": {
     "device": "device(subsystem=tty)",
@@ -27,9 +27,9 @@
     "password": "password(1,)",
     "licensee": "str(1,)",
     "license_keys": ["str(1,)"],
+    "product_key_first": "bool?",
     "host_id": "int(1,255)?",
     "sync_time": "list(auto|system|disabled|pool.ntp.org|time.nist.gov|time-nw.nist.gov|time-a.nist.gov|time-b.nist.gov|ptbtime1.ptb.de|ptbtime2.ptb.de)?",
-    "timeout": "int(0,)?",
-    "num_host_connections": "int(1,)?"
+    "timeout": "int(0,)?"
   }
 }

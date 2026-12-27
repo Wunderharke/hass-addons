@@ -38,3 +38,20 @@ It checks the real PCHK listeners on amd64. On a Pi, run
 `tests/check-armhf lcnpchk:test` to check the packaged ARM files and
 resolve the shared libraries with the native loader. The static checks also
 work on a cross-built ARM64 image on an x86 host with `readelf`.
+
+To test the Pi build with limited memory on an amd64 or ARM64 host, use
+Podman with cgroup memory limits enabled. The limit applies to build steps
+and excludes the container engine and other services.
+
+```sh
+podman build --format=docker --no-cache --platform=linux/arm64 \
+  --memory=96m --memory-swap=96m -t lcnpchk:test-pi lcnpchk_multi
+CONTAINER_ENGINE=podman tests/check-armhf lcnpchk:test-pi
+```
+
+The Pi build avoids downloading APT indexes on the Home Assistant host.
+Before each release, check the four packages in
+[`armhf.sha256`](lcnpchk_multi/armhf.sha256) for updates using the signed
+Debian trixie and trixie-security armhf indexes. When updating a package,
+refresh its SHA-256 and path together and select a Debian snapshot in
+[`prepare.sh`](lcnpchk_multi/prepare.sh) that includes all four versions.

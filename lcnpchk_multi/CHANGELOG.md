@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.11
+
+- Remove `num_host_connections`. PCHK 3.2.2 reports `numHostConnections`
+  in its statistics and ignores the XML setting used in earlier releases.
+  Remove the old option if it remains in your saved YAML.
+- Add **Product key first** for original LCN-PCHKL extension codes. Put the
+  base key first and enable the switch to identify each extension explicitly.
+  Automatic detection remains the default for existing key lists.
+- Reduce installation memory use by skipping APT package indexes and
+  downloading only the required ARM packages with SHA-256 verification.
+  The native Raspberry Pi executable is unchanged.
+
 ## 1.0.10
 
 ### Upgrade steps
