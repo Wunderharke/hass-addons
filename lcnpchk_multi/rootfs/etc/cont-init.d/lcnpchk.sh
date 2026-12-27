@@ -1,70 +1,107 @@
-#!/usr/bin/with-contenv bashio
-# ==============================================================================
-# LCN-PCHK setup
-# ==============================================================================
+#!/bin/bash
+# Render one PCHK configuration per container start from Supervisor's options.
+set -euo pipefail
+umask 077
 
-bashio::log.info "PCHK setup..."
+# Keep secrets out of command arguments and diagnostics. Validate the entire
+# input before replacing a previous configuration, including on manual runs.
+options=$(jq -es '
+    def text: type == "string" and test("\\S") and
+        (test("[\u0000-\u001f\ufffe\uffff]") | not);
+    def integer: type == "number" and floor == .;
+    def require($key; check):
+        if .[$key] | check then . else error("Invalid or missing option: " + $key) end;
 
+    if length != 1 or (.[0] | type) != "object" then error("Expected one options object")
+    else {host_id: 4, timeout: 1800, num_host_connections: 1, sync_time: "auto"} + .[0] end
+    | require("device"; text)
+    | require("user"; text and (contains(":") | not))
+    | require("password"; text)
+    | if .user == "lcn" and .password == "lcn" then error("Change the default PCHK password") else . end
+    | require("licensee"; text)
+    | require("license_keys"; type == "array" and length > 0 and all(.[]; text))
+    | require("host_id"; integer and . >= 1 and . <= 255)
+    | require("timeout"; integer and . >= 0)
+    | require("num_host_connections"; integer and . >= 1)
+    | require("sync_time"; text)
+' /data/options.json)
 
-# default values
-HOST_ID=4
-SYNC_TIME="auto"
-TIMEOUT=1800
-NUM_HOST_CONNECTIONS=1
+option() {
+    jq -r "$1" <<< "$options"
+}
 
-if $(bashio::config.exists 'host_id'); then HOST_ID=$(bashio::config 'host_id'); fi
-if $(bashio::config.exists 'sync_time'); then SYNC_TIME=$(bashio::config 'sync_time'); fi
-if $(bashio::config.exists 'timeout'); then TIMEOUT=$(bashio::config 'timeout'); fi
-if $(bashio::config.exists 'num_host_connections'); then NUM_HOST_CONNECTIONS=$(bashio::config 'num_host_connections'); fi
-
-
-LICENSE_KEYS=""
-for key in $(bashio::config 'license_keys'); do
-  LICENSE_KEYS="${LICENSE_KEYS}
-    <LicenseKey xsi:type=\"AutoKey\">${key}</LicenseKey>"
-done
-LICENSE_KEYS="${LICENSE_KEYS//&/&amp;}"
-
-
-SYNC_TIME_URL=""
-if [[ $SYNC_TIME = "auto" ]];
-  then 
-    SYNC_TIME_TYPE="SyncAutoDetect";
-elif [[ $SYNC_TIME = "disabled" ]];
-  then
-    SYNC_TIME_TYPE="SyncDisabled";
-elif [[ $SYNC_TIME = "system" ]];
-  then
-    SYNC_TIME_TYPE="SyncSystemTime";
-else
-  SYNC_TIME_TYPE="SyncNtpTime";
-  SYNC_TIME_URL=$(bashio::config 'sync_time');
+# PCHK expects a tty name. The Supervisor device picker can supply a stable
+# /dev/serial symlink, while older configurations use a bare name.
+device=$(option '.device')
+case "$device" in
+    /dev/serial/by-id/*|/dev/serial/by-path/*)
+        device=$(readlink -e -- "$device") || {
+            echo "Cannot resolve the selected serial device" >&2
+            exit 1
+        }
+        ;;
+esac
+device=${device#/dev/}
+if [[ ! $device =~ ^tty[A-Za-z0-9._-]*$ ]]; then
+    echo "Select a serial tty device" >&2
+    exit 1
 fi
 
+sync_time=$(option '.sync_time')
+sync_url=""
+case "$sync_time" in
+    auto) sync_type="SyncAutoDetect" ;;
+    disabled) sync_type="SyncDisabled" ;;
+    system) sync_type="SyncSystemTime" ;;
+    pool.ntp.org|time.nist.gov|time-nw.nist.gov|time-a.nist.gov|time-b.nist.gov|ptbtime1.ptb.de|ptbtime2.ptb.de)
+        sync_type="SyncNtpTime"
+        sync_url=$sync_time
+        ;;
+    *)
+        echo "Invalid sync_time option" >&2
+        exit 1
+        ;;
+esac
 
-echo "<?xml version=\"1.0\" encoding=\"UTF-8\" ?> 
- <LcnPchkConfiguration xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"lcnpchkconfig.xsd\">
+# PCHK 3.2.2 requires the MD5 digest of the exact password bytes, without LF.
+password_hash=$(jq -j '.password' <<< "$options" | md5sum)
+user=$(option '.user | @html')
+licensee=$(option '.licensee | @html')
+license_keys=$(option '.license_keys[] | @html "      <LicenseKey xsi:type=\"AutoKey\">\(.)</LicenseKey>"')
+host_id=$(option '.host_id')
+timeout=$(option '.timeout')
+connections=$(option '.num_host_connections')
+
+tmp=$(mktemp /data/.lcnpchk.xml.XXXXXX)
+trap 'rm -f -- "$tmp"' EXIT
+cat > "$tmp" <<XML
+<?xml version="1.0" encoding="UTF-8" ?>
+<LcnPchkConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="lcnpchkconfig.xsd">
   <Header>
-   <Version major=\"1\" minor=\"0\" /> 
-    <Generator>LCN-PCHK 3.2</Generator> 
-   </Header>
+    <Version major="1" minor="0" />
+    <Generator>LCN-PCHK 3.2</Generator>
+  </Header>
   <Global>
-   <Language>de</Language> 
+    <Language>de</Language>
   </Global>
   <LicenseInformation>
-   <Licensee>$(bashio::config 'licensee')</Licensee> 
-   <LicenseKeys>$LICENSE_KEYS
-   </LicenseKeys>
+    <Licensee>$licensee</Licensee>
+    <LicenseKeys>
+$license_keys
+    </LicenseKeys>
   </LicenseInformation>
-  <LcnRealTimeClockSync xsi:type=\"${SYNC_TIME_TYPE}\" rtcForce=\"false\">${SYNC_TIME_URL}</LcnRealTimeClockSync>
+  <LcnRealTimeClockSync xsi:type="$sync_type" rtcForce="false">$sync_url</LcnRealTimeClockSync>
   <Communication>
-   <LCNPort throttling="true" useCTS="true" checkDSR="true" checkCDDelay="8" resetRTSDelay="1">$(bashio::config 'device')</LCNPort> 
-   <HostPort>TCP/IP</HostPort> 
-   <TCPPortNum>4114</TCPPortNum> 
-   <numHostConnections>$NUM_HOST_CONNECTIONS</numHostConnections>
-   <TCPInactivityTimeout>$TIMEOUT</TCPInactivityTimeout> 
-   <User>$(bashio::config 'user'):$(bashio::config 'password' | md5sum | awk '{print $1}')</User> 
-   <HostId>$HOST_ID</HostId> 
-   <RemoteConfigurationXmlRpcPort>4220</RemoteConfigurationXmlRpcPort> 
+    <LCNPort throttling="true" useCTS="true" checkDSR="true" checkCDDelay="8" resetRTSDelay="1">$device</LCNPort>
+    <HostPort>TCP/IP</HostPort>
+    <TCPPortNum>4114</TCPPortNum>
+    <numHostConnections>$connections</numHostConnections>
+    <TCPInactivityTimeout>$timeout</TCPInactivityTimeout>
+    <User>$user:${password_hash%% *}</User>
+    <HostId>$host_id</HostId>
+    <RemoteConfigurationXmlRpcPort>4220</RemoteConfigurationXmlRpcPort>
   </Communication>
- </LcnPchkConfiguration>" > /data/lcnpchk.xml
+</LcnPchkConfiguration>
+XML
+mv -fT -- "$tmp" /data/lcnpchk.xml
+trap - EXIT

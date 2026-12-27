@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+test "$2" = "-f"
+test "$3" = "/data/lcnpchk.xml"
+test "$(stat -c '%a' "$3")" = 600
+echo "PCHK_XML=$(base64 -w0 "$3")"
+
+# Ask S6 to restart the service once, then simulate a fatal vendor error.
+if [ ! -e /tmp/restarted ]; then
+    touch /tmp/restarted
+    exit 0
+fi
+exit 42

@@ -1,0 +1,31 @@
+configuration:
+  device:
+    name: Serielle Schnittstelle
+    description: Den LCN-Koppler auswählen. Wenn möglich einen stabilen Pfad unter /dev/serial/by-id/ verwenden.
+  user:
+    name: PCHK-Benutzername
+    description: Diesen Namen auch in der LCN-Integration von Home Assistant verwenden. Doppelpunkte sind reserviert.
+  password:
+    name: PCHK-Passwort
+    description: Ein eigenes Passwort für PCHK festlegen und in allen Clients eintragen.
+  licensee:
+    name: Lizenznehmer
+    description: Den bei Issendorff registrierten Namen exakt übernehmen.
+  license_keys:
+    name: Lizenzschlüssel
+    description: Produktschlüssel und vorhandene Erweiterungsschlüssel einzeln und ohne Bindestriche eingeben.
+  num_host_connections:
+    name: Gleichzeitige Verbindungen
+    description: Pro Client eine Verbindung vorsehen. Die Lizenz muss die Anzahl abdecken. Standardwert ist 1.
+  host_id:
+    name: Host-ID
+    description: Die von PCHK verwendete Adresse am LCN-Bus. Standardwert ist 4.
+  sync_time:
+    name: Synchronisierung der Buszeit
+    description: Automatische Erkennung, Systemzeit oder Zeitserver wählen oder die Synchronisierung deaktivieren. Standardwert ist auto.
+  timeout:
+    name: Inaktivitätszeit
+    description: Zeit in Sekunden, nach der PCHK eine inaktive Verbindung schließt. Standardwert ist 1800.
+network:
+  4114/tcp: PCHK-Verbindungen für Home Assistant und weitere Clients
+  4220/tcp: Optionale Fernkonfiguration über den PCHK-Monitor (XML-RPC)

@@ -1,0 +1,48 @@
+name: Test LCN-PCHK
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The v2 schema predates the raspberrypi5-64 machine type.
+      - name: Validate Home Assistant metadata
+        run: >-
+          pipx run --python python3.12
+          --spec 'git+https://github.com/frenck/action-app-linter.git@37159a318f70bf883696bcff110cb0804ee39632'
+          app-linter ./lcnpchk_multi
+      - name: Run ShellCheck
+        run: |
+          shellcheck -s bash lcnpchk_multi/rootfs/etc/cont-init.d/lcnpchk.sh \
+            lcnpchk_multi/rootfs/etc/services.d/lcnpchk/{run,finish}
+          shellcheck tests/pchk-stub tests/check-listeners tests/check-armhf
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build --platform linux/${{ matrix.arch }} -t lcnpchk:test lcnpchk_multi
+      - name: Verify Raspberry Pi binary and dependencies
+        if: matrix.arch == 'arm64'
+        run: tests/check-armhf lcnpchk:test
+      - name: Test configuration and S6 lifecycle
+        run: python3 tests/smoke.py lcnpchk:test

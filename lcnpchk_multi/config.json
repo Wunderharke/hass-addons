@@ -1,43 +1,35 @@
 {
   "name": "LCN-PCHK (Multi-Connection)",
-  "version": "1.0.8",
+  "version": "1.0.10",
   "slug": "lcnpchk_multi",
   "description": "Runs LCN-PCHK with configurable host connections",
-  "arch": ["amd64", "armhf", "armv7", "aarch64"],
-  "url": "https://github.com/Wunderharke/hass-addons/tree/main/lcn-pchk",
+  "arch": ["amd64", "aarch64"],
+  "machine": [
+    "generic-x86-64", "intel-nuc", "qemux86-64",
+    "raspberrypi3-64", "raspberrypi4-64", "raspberrypi5-64", "yellow"
+  ],
+  "url": "https://github.com/Wunderharke/hass-addons/tree/main/lcnpchk_multi",
   "startup": "services",
-  "boot": "auto",
   "init": false,
-  "devices": ["/dev/mem"],
+  "devices": ["/dev/gpiomem", "/dev/gpiomem0"],
   "ports": {
     "4114/tcp": 4114,
-    "4220/tcp": 4220
+    "4220/tcp": null
   },
-  "ports_description": {
-    "4114/tcp": "PCHK port",
-    "4220/tcp": "RPC port"
-  },
-  "uart": true,
-  "usb": true,
-  "apparmor": true,
   "options": {
-    "device": "ttyUSB0",
     "user": "lcn",
-    "password": "lcn",
-    "licensee": "lcnpchk",
     "license_keys": [],
     "num_host_connections": 1
   },
-  "privileged": ["SYS_RAWIO"],
   "schema": {
-    "device": "str",
-    "user": "str",
-    "password": "str",
-    "licensee": "str",
-    "license_keys": ["str"],
-    "host_id": "int?",
+    "device": "device(subsystem=tty)",
+    "user": "str(1,)",
+    "password": "password(1,)",
+    "licensee": "str(1,)",
+    "license_keys": ["str(1,)"],
+    "host_id": "int(1,255)?",
     "sync_time": "list(auto|system|disabled|pool.ntp.org|time.nist.gov|time-nw.nist.gov|time-a.nist.gov|time-b.nist.gov|ptbtime1.ptb.de|ptbtime2.ptb.de)?",
-    "timeout": "int?",
-    "num_host_connections": "int?"
+    "timeout": "int(0,)?",
+    "num_host_connections": "int(1,)?"
   }
 }

@@ -1,18 +1,8 @@
-#!/usr/bin/with-contenv bashio
-# ==============================================================================
-# Start LCN-PCHK service if enabled
-# ==============================================================================
-
-bashio::log.info "PCHK run system..."
-
-# Read num_host_connections from addon config and inject into generated XML
-NHC=$(bashio::config 'num_host_connections')
-awk -v nhc="$NHC" '/<HostPort>TCP\/IP<\/HostPort>/{print; print "        <numHostConnections>" nhc "</numHostConnections>"; next}1' \
-    /data/lcnpchk.xml > /tmp/lcnpchk_patched.xml && \
-    mv /tmp/lcnpchk_patched.xml /data/lcnpchk.xml
-
-exec \
-  /lcnpchk/lcnpchk \
+#!/bin/bash
+# Keep the Supervisor environment private and let S6 supervise PCHK directly.
+export HOME=/data
+umask 077
+exec /lcnpchk/lcnpchk \
     -nodaemon \
     -f /data/lcnpchk.xml \
     -d /lcnpchk \

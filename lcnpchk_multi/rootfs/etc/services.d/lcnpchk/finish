@@ -1,8 +1,21 @@
-#!/usr/bin/execlineb -S1
-# ==============================================================================
-# Take down the S6 supervision tree when LCN-PCHK fails
-# ==============================================================================
-if { s6-test ${1} -ne 0 }
-if { s6-test ${1} -ne 256 }
+#!/bin/bash
+# S6 reports 256 and the signal number when the process was killed.
+status=$1
+if (( status == 0 )); then
+    exit 0
+fi
+if (( status == 256 )); then
+    # S6 normally sends SIGTERM when stopping the container.
+    if (( $2 == 15 )); then
+        exit 0
+    fi
+    status=$((128 + $2))
+fi
 
-s6-svscanctl -t /var/run/s6/services
+# Preserve the first failure and stop S6 instead of restarting in a loop.
+result=/run/s6-linux-init-container-results/exitcode
+if [[ ! -s $result || $(< "$result") == 0 ]]; then
+    printf '%s\n' "$status" > "$result"
+fi
+echo "LCN-PCHK exited with status $status" >&2
+exec /run/s6/basedir/bin/halt

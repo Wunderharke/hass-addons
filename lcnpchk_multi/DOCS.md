@@ -1,44 +1,98 @@
-# Home Assistant LCN Add-on: LCN-PCHK
+# Set up LCN-PCHK (Multi-Connection)
 
-## About
-This add-on provides an easy way to run the [LCN-PCHK](https://www.lcn.eu/en/lcn-tech/products/lcn-pchk/) service on the same hardware as your Home Assistant installation.
+You need an LCN-PKU USB coupler or LCN-PK serial coupler, the registered
+license holder name and valid LCN-PCHK keys. The
+[Home Assistant LCN integration](https://www.home-assistant.io/integrations/lcn/)
+uses one connection. Allow one more for each simultaneous PCHK client, up to
+the [connections licensed for PCHK 3.x](https://www.lcn.eu/lcn-fuer-installateure/produkte/download/lcn-pchk/).
 
-LCN-PCHK is a gateway software which provides access to the LCN bus system in conjunction with a USB or serial hardware gateway. The interface is used by the Home Assistant [LCN integration](https://www.home-assistant.io/integrations/lcn/).
+## Upgrading from 1.0.9 or earlier
 
-LCN-PCHK is provided by Issendorff and is not included in this add-on. However it will be automatically downloaded, installed and configured by this addon.
+1. Open the add-on's **Configuration** tab. Select the coupler again if your
+   old device setting was a bare name such as `ttyUSB0`. Supervisor needs
+   a full path such as `/dev/ttyUSB0` to grant access to that device.
+2. Replace the old `lcn` / `lcn` login with a unique password. Update each
+   client, including Home Assistant. Verify your license holder and keys.
+3. Review **Network**. Clear any saved host mapping for port 4220 unless you
+   use remote configuration. Save the settings and restart the add-on.
 
-## Installation
+## Platforms and installation
 
-Follow these steps to get the add-on installed on your system:
+- Use Home Assistant OS on `amd64` or a compatible 64-bit Raspberry Pi. On a Raspberry Pi 3 Model B
+  or B+, use the [64-bit Home Assistant OS image](https://contributors.home-assistant.io/os/operating-system/raspberry-pi/)
+  (`rpi3_64`). The 32-bit `armv7` and `armhf` platforms are unsupported.
+- The Raspberry Pi image includes the original 32-bit ARM PCHK executable,
+  the armhf loader and libraries, and [WiringPi 3.2](https://github.com/WiringPi/WiringPi/releases/tag/3.2).
+  The processor and kernel must support native 32-bit ARM programs. The
+  64-bit container starts PCHK directly without an emulator.
+- WiringPi initializes GPIO even with a USB coupler. The add-on requests
+  the available Pi GPIO memory device (`/dev/gpiomem` on a Pi 3 or 4,
+  `/dev/gpiomem0` on a Pi 5). It does not request `/dev/mem` or `SYS_RAWIO`.
+- [Add the repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FWunderharke%2Fhass-addons)
+  or add `https://github.com/Wunderharke/hass-addons` under **Settings → Apps →
+  Install app → ⋮ → Repositories**. Install **LCN-PCHK (Multi-Connection)**.
+  The build requires internet access to download the vendor package.
 
-1. Follow the installation instructions provided [here](https://github.com/alengwenus/hass-addons).
-2. Navigate in your Home Assistant frontend to **Supervisor** -> **Add-on Store**.
-3. Find the "LCN-PCHK" add-on and click it.
-4. Click on the "INSTALL" button.
+## Configure and connect
 
-## Requirements
-In order to take full advantage of this add-on you need a USB or serial LCN hardware gateway (LCN-PKU or LCN-PK) and one or more valid license keys for the LCN-PCHK software.
+1. Connect the coupler and open **Configuration**. Select the serial device,
+   preferably a stable `/dev/serial/by-id/…` entry. Leave protection mode on.
+2. Enter the login, license holder and keys. Save, start the add-on and
+   check its **Log** tab.
+3. Open **Settings → Devices & services → Add integration → LCN**. Enter the
+   Home Assistant host's LAN address, the published PCHK port (default 4114)
+   and the PCHK login.
+4. For a second client, set `num_host_connections` to `2`, supply the
+   corresponding license keys and restart the add-on. Keep Home Assistant
+   connected while testing the other client. Increasing the setting alone
+   does not grant another license.
 
-## Configure the add-on
+### Example for two clients
 
-The add-on provides several configuration options via the add-on's configuration tab.
+Replace the device, credentials and license placeholders with your own values.
+Enter each key without dashes. Quote strings in YAML to preserve punctuation.
 
-| Key      | Required | Description |
-| ---------|----------|-------------|
-| device   | yes | serial device port: `ttyUSB0`, `ttyS0`, ... |
-| user     | yes | name for login to PCHK connection |
-| password | yes | password for login to PCHK connection |
-| licensee | yes | licensee for PCHK |
-| license_keys | yes | license keys to use for PCHK as a yaml list |
-| host_id | no | address id which should be used by PCHK to identify on the bus (default: `4`)|
-| sync_time | no | synchronize bus time: `auto`, `system`, `disabled` or a time server URL (default: `auto`) |
-| timeout | no | idle time after which PCHK closes the connection (default: `1800`) |
+```yaml
+device: /dev/ttyUSB0
+user: lcn
+password: "replace with a unique password"
+licensee: "registered name"
+license_keys:
+  - "PRODUCTKEY"
+  - "UPGRADEKEY"
+num_host_connections: 2
+```
 
-### Comments:
-- **device** does not contain the whole device path (e.g. `/dev/ttyUSB0`) but only the last substring! To get a list of the available devices, go to **Supervisor** -> **System**. Click the three vertical dots in the **Host System** section and choose **Hardware**.
-- **license-keys** should be provided as a comma separated list of strings (e.g. `["111abcdef", "222abcdef", "333abcdef"]`) or a yaml bullet point list. The order and type of the keys (so whether it's a product key or an update key) does not matter. **Note that the license key needs to be entered without dashes!**
-- possible time server URLs for **sync_time** are: `pool.ntp.org`, `time.nist.gov`, `time-nw.nist.gov`, `time-a.nist.gov`, `time-b.nist.gov`, `ptbtime1.ptb.de`, `ptbtime2.ptb.de`
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `device` | Required | Serial device selected in Home Assistant |
+| `user` | `lcn` | PCHK login name without a colon |
+| `password` | Required | Unique password shared by the PCHK clients |
+| `licensee` | Required | Exact name on the license |
+| `license_keys` | Required | One or more product or upgrade keys, one per entry |
+| `num_host_connections` | `1` | Positive number of simultaneous clients requested |
+| `host_id` | `4` | PCHK address on the bus, from 1 to 255 |
+| `timeout` | `1800` | Idle timeout in seconds, zero or greater |
+| `sync_time` | `auto` | Automatic detection, `system`, `disabled` or a listed NTP server |
 
-### Notes:
-- Changes to the configuration done by using the bus monitor application which is shipped with the LCN-PCHK software are not persistent and will be overwritten by the add-on on every start.
-Please use the configuration options provided by this add-on!
+The available time servers are `pool.ntp.org`, `time.nist.gov`,
+`time-nw.nist.gov`, `time-a.nist.gov`, `time-b.nist.gov`, `ptbtime1.ptb.de`
+and `ptbtime2.ptb.de`.
+
+## Network and troubleshooting
+
+- **4114/TCP** is published on the host for Home Assistant and other PCHK
+  clients. Restrict access to trusted devices.
+- **4220/TCP** is for remote configuration via PCHK Monitor. The daemon
+  listens inside the container. Host publication is off by default. Keep
+  both ports off the public internet.
+- The add-on regenerates its XML from the saved options on each container
+  start. Save lasting changes in Home Assistant. Edits made through PCHK
+  Monitor will be overwritten.
+- If startup fails, check **Log** for the option name or process exit code.
+  Confirm the selected coupler is connected and no other service has opened
+  the serial port. If only a second client fails, check the installed
+  licenses and active client count.
+- On a Pi, an **Exec format error** can indicate missing 32-bit ARM kernel
+  support. A **wiringPiSetup** error points to board detection or GPIO
+  access. Check that the host provides the appropriate GPIO memory device.

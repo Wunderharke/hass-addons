@@ -1,20 +1,22 @@
-# Home Assistant LCN Add-on: LCN-PCHK
+# LCN-PCHK (Multi-Connection)
 
-![Supports aarch64 Architecture][aarch64-shield]
-![Supports amd64 Architecture][amd64-shield]
-![Supports armhf Architecture][armhf-shield]
-![Supports armv7 Architecture][armv7-shield]
-![Supports i386 Architecture][i386-shield]
+Connect an LCN-PKU or LCN-PK to the
+[Home Assistant LCN integration](https://www.home-assistant.io/integrations/lcn/).
+Set the requested connection count to match your licensed clients.
 
-[aarch64-shield]: https://img.shields.io/badge/aarch64-yes-green.svg
-[amd64-shield]: https://img.shields.io/badge/amd64-yes-green.svg
-[armhf-shield]: https://img.shields.io/badge/armhf-yes-green.svg
-[armv7-shield]: https://img.shields.io/badge/armv7-yes-green.svg
-[i386-shield]: https://img.shields.io/badge/i386-no-red.svg
+The add-on downloads [Issendorff's LCN-PCHK 3.2.2](https://www.lcn.eu/service/software/)
+during installation and checks the archive's SHA-256 digest. The repository
+does not include the vendor software or license keys.
 
-## About
-This add-on provides an easy way to run the [LCN-PCHK](https://www.lcn.eu/en/lcn-tech/products/lcn-pchk/) service on the same hardware as your Home Assistant installation.
+| Home Assistant architecture | PCHK runtime |
+| --- | --- |
+| `amd64` | Native Debian executable |
+| `aarch64` on Raspberry Pi | Native 32-bit Raspberry Pi executable with armhf libraries |
 
-LCN-PCHK is a gateway software which provides access to the LCN bus system in conjunction with a USB or serial hardware gateway. The interface is used by the Home Assistant [LCN integration](https://www.home-assistant.io/integrations/lcn/).
+On a Raspberry Pi 3 Model B, use 64-bit Home Assistant OS. The Pi runs the
+vendor's 32-bit program directly using the kernel's compatibility support.
+WiringPi needs access to the Pi's GPIO device even for a USB coupler.
 
-LCN-PCHK is provided by Issendorff and is not included in this add-on. However, it will be automatically downloaded, installed and configured.
+**Upgrading to 1.0.10?** Reselect your serial device, replace the old default
+password and check your port mappings. See the [setup guide](DOCS.md) and
+[release notes](CHANGELOG.md).

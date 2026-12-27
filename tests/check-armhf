@@ -1,0 +1,39 @@
+#!/bin/bash
+# Verify a Raspberry Pi image on any host with readelf, without starting PCHK.
+set -euo pipefail
+export LC_ALL=C
+engine=${CONTAINER_ENGINE:-docker}
+image=${1:?Usage: tests/check-armhf IMAGE}
+
+container=$("$engine" create --pull=never --platform=linux/arm64 --network=none "$image")
+tmp=$(mktemp -d)
+trap '"$engine" rm "$container" >/dev/null; rm -rf -- "$tmp"' EXIT
+
+libs=/usr/lib/arm-linux-gnueabihf
+for path in /lcnpchk/lcnpchk /usr/lib/ld-linux-armhf.so.3 \
+    "$libs"/{libwiringPi.so,libcrypt.so.1,libgcc_s.so.1,libstdc++.so.6} \
+    "$libs"/{libc.so.6,libm.so.6,libpthread.so.0,librt.so.1}; do
+    echo "Checking $path"
+    "$engine" cp "$container:$path" "$tmp/"
+    header=$(readelf -hW "$tmp/${path##*/}")
+    grep -Eq 'Class: +ELF32$' <<< "$header"
+    grep -Eq 'Machine: +ARM$' <<< "$header"
+    grep -Fq 'hard-float ABI' <<< "$header"
+done
+readelf -lW "$tmp/lcnpchk" | grep -F 'Requesting program interpreter: /lib/ld-linux-armhf.so.3]'
+readelf -dW "$tmp/lcnpchk" | grep -F 'Shared library: [libwiringPi.so]'
+readelf -dW "$tmp"/* | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u |
+    while read -r dependency; do
+        if [[ ! -f $tmp/$dependency ]]; then
+            echo "Missing armhf library: $dependency" >&2
+            exit 1
+        fi
+    done
+
+# Generic arm64 CI runners may lack AArch32 support. On a Pi, also exercise
+# the native loader without requiring access to the bus or GPIO.
+if grep -qs 'Raspberry Pi' /proc/device-tree/model; then
+    "$engine" run --rm --pull=never --network=none --cap-drop=ALL \
+        --security-opt=no-new-privileges --entrypoint /lib/ld-linux-armhf.so.3 \
+        "$image" --list /lcnpchk/lcnpchk
+fi

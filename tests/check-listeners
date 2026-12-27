@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+# Check readiness without opening client sessions or publishing host ports.
+until awk '
+    $4 == "0A" && $2 ~ /:1012$/ { pchk = 1 }
+    $4 == "0A" && $2 ~ /:107C$/ { rpc = 1 }
+    END { exit !(pchk && rpc) }
+' /proc/net/tcp; do
+    sleep 1
+done
+echo "PCHK and RPC listening"
+exec /run/s6/basedir/bin/halt
